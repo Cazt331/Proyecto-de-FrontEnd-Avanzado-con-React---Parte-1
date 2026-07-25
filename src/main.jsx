@@ -7,10 +7,12 @@ import "./index.css";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
-    <div className="grid grid-cols-[auto_1fr] h-screen">
+    <div className="min-h-screen bg-slate-950 text-slate-100">
       <GlobalProvider>
-        <History />
-        <App />
+        <div className="grid min-h-screen grid-cols-[18rem_1fr]">
+          <History />
+          <App />
+        </div>
       </GlobalProvider>
     </div>
   </StrictMode>,

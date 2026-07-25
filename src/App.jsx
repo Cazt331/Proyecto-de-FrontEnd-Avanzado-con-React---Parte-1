@@ -2,11 +2,10 @@ import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { SendHorizontal } from "lucide-react";
+import { Bot, SendHorizontal, Sparkles } from "lucide-react";
 import { useGlobal } from "./context/global-context";
 import useOllamaHook from "./api/useOllamaHook";
 
-// Esquema de validación con Zod
 const messageSchema = z.object({
   text: z
     .string()
@@ -23,26 +22,23 @@ export default function App() {
     register,
     handleSubmit,
     reset,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(messageSchema),
+    defaultValues: { text: "" },
   });
 
   const onSubmit = (data) => {
     setMessages((prev) => [...prev, { text: data.text, sender: "user" }]);
     reset();
-
-    // Simular respuesta del bot
     ollamaHook.handleSubmit(data.text);
   };
 
-  // Al recibir chunks de streaming: actualiza SOLO el último mensaje del bot
   useEffect(() => {
     if (!ollamaHook.response) return;
 
     setMessages((prevMessages) => {
       const updatedMessages = [...prevMessages];
-      // Encuentra el último mensaje del bot (de atrás hacia adelante)
       const lastBotIndex = [...updatedMessages]
         .reverse()
         .findIndex((msg) => msg.sender === "bot");
@@ -54,7 +50,6 @@ export default function App() {
           text: ollamaHook.response,
         };
       } else {
-        // fallback: si no había, lo agrega
         updatedMessages.push({ text: ollamaHook.response, sender: "bot" });
       }
 
@@ -62,7 +57,6 @@ export default function App() {
     });
   }, [ollamaHook.response]);
 
-  // Dispara eventos al contexto global cuando cambia el historial
   useEffect(() => {
     if (!messages.length) return;
     const event = { type: "@current_chat", payload: messages };
@@ -70,51 +64,91 @@ export default function App() {
   }, [messages]);
 
   return (
-    <div className="flex flex-col h-screen w-full bg-gray-900 text-white justify-end">
-      <div className="flex-1 overflow-y-auto p-4 space-y-2 flex flex-col">
-        {messages.map((msg, index) => (
-          <div
-            key={index}
-            className={`px-4 py-2 rounded-lg ${msg.sender === "user"
-                ? "bg-blue-600 self-end"
-                : "bg-gray-700 self-start mt-2"
-              }`}
-          >
-            {msg.text}
-            {ollamaHook.loading && msg.sender === "bot" && index === messages.length - 1 && (
-              <span className="ml-2 animate-pulse">...</span>
-            )}
+    <div className="flex h-screen flex-col bg-[radial-gradient(circle_at_top_left,_rgba(34,211,238,0.18),_transparent_28%),linear-gradient(135deg,_#020617,_#111827)] text-slate-100">
+      <header className="border-b border-white/10 bg-slate-900/80 px-4 py-3 backdrop-blur">
+        <div className="flex items-center gap-2">
+          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-cyan-500/15 text-cyan-300">
+            <Bot className="h-5 w-5" />
           </div>
-        ))}
-      </div>
+          <div>
+            <p className="font-semibold">DevfSeek Assistant</p>
+            <p className="text-xs text-slate-400">
+              Respuestas en tiempo real con IA
+            </p>
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1 overflow-y-auto px-4 py-4">
+        {messages.length === 0 ? (
+          <div className="mx-auto flex h-full max-w-3xl flex-col items-center justify-center rounded-3xl border border-white/10 bg-slate-900/70 p-8 text-center shadow-2xl">
+            <div className="mb-4 rounded-full bg-cyan-500/15 p-3 text-cyan-300">
+              <Sparkles className="h-6 w-6" />
+            </div>
+            <h2 className="text-xl font-semibold">
+              Tu asistente listo para empezar
+            </h2>
+            <p className="mt-2 max-w-md text-sm text-slate-400">
+              Escribe una pregunta y observa cómo la conversación se mantiene
+              organizada en tiempo real.
+            </p>
+          </div>
+        ) : (
+          <div className="mx-auto flex w-full max-w-3xl flex-col gap-3">
+            {messages.map((msg, index) => (
+              <div
+                key={`${msg.sender}-${index}`}
+                className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm shadow-sm ${
+                  msg.sender === "user"
+                    ? "self-end bg-cyan-600 text-white"
+                    : "self-start bg-slate-800/90 text-slate-100"
+                }`}
+              >
+                {msg.text}
+                {ollamaHook.loading &&
+                  msg.sender === "bot" &&
+                  index === messages.length - 1 && (
+                    <span className="ml-2 animate-pulse">...</span>
+                  )}
+              </div>
+            ))}
+          </div>
+        )}
+      </main>
+
       <form
         onSubmit={handleSubmit(onSubmit)}
-        className="p-4 flex flex-col bg-gray-800 space-y-2"
+        className="border-t border-white/10 bg-slate-900/90 p-4"
       >
-        <div className="flex items-center">
-          <input
-            type="text"
-            placeholder="Escribe un mensaje..."
-            className="flex-1 p-2 rounded-lg bg-gray-700 border border-gray-600 text-white focus:outline-none"
-            {...register("text")}
-          />
-          <button
-            type="submit"
-            className="ml-2 p-2 bg-blue-600 rounded-lg"
-          >
-            <SendHorizontal size={20} />
-          </button>
+        <div className="mx-auto flex max-w-3xl flex-col gap-2">
+          <div className="flex items-end gap-2">
+            <div className="flex-1">
+              <input
+                type="text"
+                placeholder="Escribe un mensaje..."
+                autoComplete="off"
+                aria-invalid={errors.text ? "true" : "false"}
+                className="w-full rounded-2xl border border-slate-700 bg-slate-800 px-4 py-3 text-sm text-slate-100 outline-none ring-0 transition focus:border-cyan-400"
+                {...register("text")}
+              />
+              <p
+                className={`mt-2 text-xs ${errors.text ? "text-red-400" : "text-slate-500"}`}
+              >
+                {errors.text
+                  ? errors.text.message
+                  : "Presiona Enter para enviar tu mensaje."}
+              </p>
+            </div>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="flex h-12 w-12 items-center justify-center rounded-2xl bg-cyan-600 transition hover:bg-cyan-500 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <SendHorizontal size={18} />
+            </button>
+          </div>
         </div>
-        {errors.text && (
-          <span className="text-red-400 text-sm">{errors.text.message}</span>
-        )}
       </form>
-    </div >
+    </div>
   );
 }
-
-
-// NOTA: PROMPT PROPUESTO, para clase: 
-// <think> Alright, the user said "hola". That's Spanish for "hello". I should respond in a friendly manner. Maybe say "¡Hola! ¿En qué puedo ayudarte hoy?" to be welcoming and offer assistance. </think> ¡Hola! ¿En qué puedo ayudarte hoy?
-// es es un ejemplo d ela repuesta del bot, como podria manejarse esta parte de forma mas natural? dame varias opciones de como podria ser la respuesta del bot, pero sin que diga "pensando" o <think>... </think> y que sea mas natural, como si fuera una persona real respondiendo.
-
